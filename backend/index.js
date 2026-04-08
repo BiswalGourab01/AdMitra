@@ -37,7 +37,7 @@ app.post('/api/login', (req, res) => {
   const { email, password } = req.body;
   const db = getDB();
   const user = db.users.find(u => u.email === email && u.password === password);
-  
+
   if (user) {
     res.json({ success: true, user: { name: user.name, email: user.email } });
   } else {
@@ -78,7 +78,7 @@ app.post('/api/appointments', (req, res) => {
 app.post('/api/chat', async (req, res) => {
   const { messages } = req.body;
   const apiKey = process.env.GEMINI_API_KEY || "dummy_key";
-  
+
   const systemInstruction = `You are AdMitra AI, an intelligent admission counselor. 
 Your goal is to have a natural conversation with a prospective student. 
 Try to naturally gather their details: Name, Email, Phone number, City, and Course of Interest (B.Tech AI, MBA Fin, Design, Data Sci, BCA).
@@ -94,7 +94,7 @@ Keep responses short, conversational, and friendly as this is a voice call.`;
     if (apiKey === "dummy_key") {
       const userText = messages[messages.length - 1].text.toLowerCase();
       let responseText = "I see. Our counseling team can definitely help you with that process.";
-      
+
       // Fallback intent matching if no real key
       if (userText.includes('fee') || userText.includes('cost') || userText.includes('price')) {
         responseText = "Our B.Tech program fee is approximately 2.5 Lakhs per year, but we offer easy EMIs and education loans.";
@@ -143,7 +143,7 @@ Keep responses short, conversational, and friendly as this is a voice call.`;
 // 1. Trigger Outbound Call Campaign via Ringg
 app.post('/api/ringg/start-call', async (req, res) => {
   let { phone, name, email, leadId } = req.body;
-  
+
   // Format phone to E.164
   phone = phone.replace(/[^0-9+]/g, '');
   if (phone.length === 10) phone = '+91' + phone;
@@ -170,28 +170,28 @@ app.post('/api/ringg/start-call', async (req, res) => {
     return res.json({ success: true, message: "Simulated Ringg outbound call started.", callId: newCall.id });
   }
 
-// Real Ringg API Implementation
+  // Real Ringg API Implementation
   try {
     const response = await fetch('https://prod-api.ringg.ai/ca/api/v0/calling/outbound/individual', {
       method: 'POST',
       headers: { 'X-API-KEY': ringgApiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-         name: name || "Student",
-         mobile_number: phone,
-         agent_id: agentId,
-         from_number_id: "+912268095634",
-         custom_args_values: { lead_id: String(leadId) }
+      body: JSON.stringify({
+        name: name || "Student",
+        mobile_number: phone,
+        agent_id: agentId,
+        from_number_id: "+912268095634",
+        custom_args_values: { lead_id: String(leadId) }
       })
     });
     const data = await response.json();
-    
+
     if (!response.ok) {
-       console.error("Ringg AI API Error:", data);
-       return res.status(500).json({ success: false, message: data.message || "Failed to hit Ringg API", error: data });
+      console.error("Ringg AI API Error:", data);
+      return res.status(500).json({ success: false, message: data.message || "Failed to hit Ringg API", error: data });
     }
-    
+
     return res.json({ success: true, message: `Ringg call initiated for ${phone}`, callId: newCall.id, data });
-  } catch(err) {
+  } catch (err) {
     console.error("Backend Error contacting Ringg:", err.message);
     res.status(500).json({ success: false, error: `Failed to reach Ringg API internally: ${err.message}` });
   }
@@ -199,101 +199,101 @@ app.post('/api/ringg/start-call', async (req, res) => {
 
 // 2. Start Web Call (Voice Experience UI Inbound equivalent)
 app.post('/api/ringg/start-webcall', async (req, res) => {
-   // Generates internet webcall token for frontend 'Talk to AI' button
-   res.json({ success: true, message: "Webcall started", webCallToken: "dummy_token" });
+  // Generates internet webcall token for frontend 'Talk to AI' button
+  res.json({ success: true, message: "Webcall started", webCallToken: "dummy_token" });
 });
 
 // 3. Ringg AI Webhook for End of Call processing
 app.post('/api/ringg/webhook', async (req, res) => {
-   const { phone_number, transcript, summary, call_status, duration, intent } = req.body;
+  const { phone_number, transcript, summary, call_status, duration, intent } = req.body;
 
-   console.log(`[Ringg Webhook] Received call data for ${phone_number}`);
-   const db = getDB();
-   
-   // Find attached lead
-   let lead = db.leads.find(l => l.phone === phone_number);
-   
-   // 1. Data Extraction Logic (Simulation/Basic Logic)
-   // Normally we would invoke Gemini/OpenAI here with the transcript to extract fields
-   // Alternatively, Ringg AI might send extracted variables directly in the webhook payload!
-   
-   // Mocking data extraction for demonstration:
-   const extractedCourse = "B.Tech AI"; 
-   const extractedLevel = "12th";
-   const extractedInterest = transcript && transcript.toLowerCase().includes('not interested') ? 'cold' : 
-                             transcript && transcript.toLowerCase().includes('fees') ? 'warm' : 'hot';
-   
-   // Create or update lead
-   let newStatus = extractedInterest === 'hot' ? 'HOT' : extractedInterest === 'cold' ? 'COLD' : 'INTERESTED';
-   if (lead) {
-      lead.course = extractedCourse;
-      lead.status = newStatus;
-   } else {
-      lead = {
-         id: Math.random().toString(36).substr(2, 5).toUpperCase(),
-         name: "New Student",
-         phone: phone_number,
-         city: "Unknown",
-         course: extractedCourse,
-         status: newStatus,
-         score: extractedInterest === 'hot' ? 90 : 50
-      };
-      db.leads.push(lead);
-   }
+  console.log(`[Ringg Webhook] Received call data for ${phone_number}`);
+  const db = getDB();
 
-   // Update Call Record
-   let callLog = db.calls.find(c => c.phone === phone_number && c.status === 'in-progress');
-   if (callLog) {
-      callLog.status = call_status || 'completed';
-      callLog.transcript = transcript || "AI: Hello?\nStudent: Hello, yes I am interested.\nAI: Great!";
-      callLog.summary = summary || "Student showed strong interest in admission.";
-      callLog.sentiment = newStatus === 'HOT' ? 'Positive' : newStatus === 'COLD' ? 'Negative' : 'Neutral';
-      callLog.duration = duration || '03:12';
-   } else {
-      // Must be inbound call
-      db.calls.push({
-         id: 'CALL_' + Math.random().toString(36).substr(2, 6).toUpperCase(),
-         student_id: lead.id,
-         name: lead.name,
-         phone: phone_number,
-         call_type: 'inbound',
-         status: call_status || 'completed',
-         sentiment: newStatus === 'HOT' ? 'Positive' : newStatus === 'COLD' ? 'Negative' : 'Neutral',
-         transcript: transcript || "AI: Thanks for calling AdMitra.\nStudent: Tell me about fees.",
-         summary: summary || "Inbound inquiry about course and fees.",
-         duration: duration || '02:05',
-         created_at: new Date().toISOString()
-      });
-   }
+  // Find attached lead
+  let lead = db.leads.find(l => l.phone === phone_number);
 
-   // Optional Appointment Creation based on intent
-   if (intent === 'callback' || (transcript && transcript.toLowerCase().includes('call me back'))) {
-      if (!db.appointments) db.appointments = [];
-      db.appointments.push({
-         id: Math.random().toString(36).substr(2, 6),
-         student_id: lead.id,
-         name: lead.name,
-         time: new Date(Date.now() + 86400000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-         type: 'Follow-up Request',
-         mode: 'Phone',
-         status: 'upcoming'
-      });
-   }
+  // 1. Data Extraction Logic (Simulation/Basic Logic)
+  // Normally we would invoke Gemini/OpenAI here with the transcript to extract fields
+  // Alternatively, Ringg AI might send extracted variables directly in the webhook payload!
 
-   saveDB(db);
-   res.json({ success: true, message: "Webhook processed, DB updated." });
+  // Mocking data extraction for demonstration:
+  const extractedCourse = "B.Tech AI";
+  const extractedLevel = "12th";
+  const extractedInterest = transcript && transcript.toLowerCase().includes('not interested') ? 'cold' :
+    transcript && transcript.toLowerCase().includes('fees') ? 'warm' : 'hot';
+
+  // Create or update lead
+  let newStatus = extractedInterest === 'hot' ? 'HOT' : extractedInterest === 'cold' ? 'COLD' : 'INTERESTED';
+  if (lead) {
+    lead.course = extractedCourse;
+    lead.status = newStatus;
+  } else {
+    lead = {
+      id: Math.random().toString(36).substr(2, 5).toUpperCase(),
+      name: "New Student",
+      phone: phone_number,
+      city: "Unknown",
+      course: extractedCourse,
+      status: newStatus,
+      score: extractedInterest === 'hot' ? 90 : 50
+    };
+    db.leads.push(lead);
+  }
+
+  // Update Call Record
+  let callLog = db.calls.find(c => c.phone === phone_number && c.status === 'in-progress');
+  if (callLog) {
+    callLog.status = call_status || 'completed';
+    callLog.transcript = transcript || "AI: Hello?\nStudent: Hello, yes I am interested.\nAI: Great!";
+    callLog.summary = summary || "Student showed strong interest in admission.";
+    callLog.sentiment = newStatus === 'HOT' ? 'Positive' : newStatus === 'COLD' ? 'Negative' : 'Neutral';
+    callLog.duration = duration || '03:12';
+  } else {
+    // Must be inbound call
+    db.calls.push({
+      id: 'CALL_' + Math.random().toString(36).substr(2, 6).toUpperCase(),
+      student_id: lead.id,
+      name: lead.name,
+      phone: phone_number,
+      call_type: 'inbound',
+      status: call_status || 'completed',
+      sentiment: newStatus === 'HOT' ? 'Positive' : newStatus === 'COLD' ? 'Negative' : 'Neutral',
+      transcript: transcript || "AI: Thanks for calling AdMitra.\nStudent: Tell me about fees.",
+      summary: summary || "Inbound inquiry about course and fees.",
+      duration: duration || '02:05',
+      created_at: new Date().toISOString()
+    });
+  }
+
+  // Optional Appointment Creation based on intent
+  if (intent === 'callback' || (transcript && transcript.toLowerCase().includes('call me back'))) {
+    if (!db.appointments) db.appointments = [];
+    db.appointments.push({
+      id: Math.random().toString(36).substr(2, 6),
+      student_id: lead.id,
+      name: lead.name,
+      time: new Date(Date.now() + 86400000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      type: 'Follow-up Request',
+      mode: 'Phone',
+      status: 'upcoming'
+    });
+  }
+
+  saveDB(db);
+  res.json({ success: true, message: "Webhook processed, DB updated." });
 });
 
 // GET Dashboard Stats
 app.get('/api/dashboard/stats', (req, res) => {
-   const db = getDB();
-   const totalCalls = (db.calls || []).length;
-   const hotLeads = (db.leads || []).filter(l => l.status === 'HOT').length;
-   const warmLeads = (db.leads || []).filter(l => l.status === 'INTERESTED').length;
-   const coldLeads = (db.leads || []).filter(l => l.status === 'COLD').length;
-   const totalStudents = (db.leads || []).length;
-   
-   res.json({ totalCalls, hotLeads, warmLeads, coldLeads, totalStudents });
+  const db = getDB();
+  const totalCalls = (db.calls || []).length;
+  const hotLeads = (db.leads || []).filter(l => l.status === 'HOT').length;
+  const warmLeads = (db.leads || []).filter(l => l.status === 'INTERESTED').length;
+  const coldLeads = (db.leads || []).filter(l => l.status === 'COLD').length;
+  const totalStudents = (db.leads || []).length;
+
+  res.json({ totalCalls, hotLeads, warmLeads, coldLeads, totalStudents });
 });
 
 // Call History Database Fetch

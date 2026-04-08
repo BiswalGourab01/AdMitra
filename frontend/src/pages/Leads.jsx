@@ -2,13 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Flame, RefreshCcw, Bell, CheckCircle2, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const mockLeads = [
-  { id: 'AS', name: 'Aryan Sharma', phone: '+91 9876543210', course: 'B.Tech AI', status: 'HOT' },
-  { id: 'PK', name: 'Priya Kapoor', phone: '+91 8823411223', course: 'MBA Finance', status: 'INTERESTED' }
-];
-
 const Leads = () => {
-  const [leads, setLeads] = useState(mockLeads);
+  const [leads, setLeads] = useState([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [toast, setToast] = useState(null); // { message, type }
 
@@ -34,7 +29,7 @@ const Leads = () => {
     fetch(`http://${window.location.hostname}:5000/api/leads`)
       .then(res => res.json())
       .then(data => {
-        if (data && data.length > 0) {
+        if (data) {
           setLeads(data);
         }
         setIsRefreshing(false);
@@ -158,11 +153,8 @@ const Leads = () => {
         {/* DATABASE VIEW SECTION */}
         <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
           <div className="card-3d mb-4" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ color: 'var(--text-dark)' }}>Live Backend Database</h2>
+            <h2 style={{ color: 'var(--text-dark)' }}>⚠️ Note: Enter phone number with +91</h2>
             <div style={{ display: 'flex', gap: '10px' }}>
-              <div style={{ background: '#E4EBF1', border: '2px solid #CBD5E1', padding: '8px 16px', borderRadius: '12px', fontWeight: 'bold', fontSize: '0.9rem', color: '#6B7280' }}>
-                API: http://{window.location.hostname}:5000/api/leads
-              </div>
               <button onClick={fetchBackendData} className="btn-3d w-full" style={{ padding: '8px 16px' }}>
                 <motion.div animate={{ rotate: isRefreshing ? 360 : 0 }} transition={{ duration: 1, repeat: isRefreshing ? Infinity : 0 }}>
                   <RefreshCcw size={18} />
